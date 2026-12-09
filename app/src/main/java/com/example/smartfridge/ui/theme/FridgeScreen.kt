@@ -997,7 +997,25 @@ private fun DebugPanel(
         DebugRow("YOLO", "Инициализируется в ML pipeline", true)
         DebugRow("PaddleOCR", "Инициализируется в ML pipeline", true)
         DebugRow("OpenCV", "Вызов initLocal() при запуске", true)
-        DebugRow("Камера", if (state.cameraConnected) "Подключена" else "Не подключена", state.cameraConnected)
+        DebugRow(
+            "Камера",
+            when {
+                state.cameraSearching -> "Поиск…"
+                state.cameraConnected -> "Подключена"
+                state.message?.contains("не найдена", ignoreCase = true) == true -> "Не найдена"
+                state.message?.contains("не удалось", ignoreCase = true) == true -> "Ошибка связи"
+                else -> "Не проверена"
+            },
+            state.cameraConnected
+        )
+        DebugRow(
+            "Последний кадр",
+            state.lastFrameAt?.let {
+                java.text.SimpleDateFormat("dd.MM HH:mm:ss", java.util.Locale.getDefault())
+                    .format(java.util.Date(it))
+            } ?: "Ещё не получен",
+            state.lastFrameAt != null
+        )
         DebugRow("Сканирование", if (state.scanning) "Выполняется" else "Ожидание", !state.scanning)
         HorizontalDivider(color = Color(0xFFE8ECE7))
         Text("Данные сейчас", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 16.sp)
