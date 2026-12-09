@@ -75,9 +75,6 @@ fun FridgeScreen(
     onDismissScan: () -> Unit = {},
     onUpdatePendingProduct: (Int, String, Long, Boolean) -> Unit = { _, _, _, _ -> },
     onRemovePendingProduct: (Int) -> Unit = {},
-    cameraScanIntervalMinutes: Int = 1,
-    onCameraScanIntervalChange: (Int) -> Unit = {},
-    onSaveCameraInterval: () -> Unit = {},
     shoppingItems: List<String> = emptyList(),
     onAddShoppingItem: (String) -> Unit = {},
     onRemoveShoppingItem: (String) -> Unit = {}
@@ -173,9 +170,6 @@ fun FridgeScreen(
                 onSave = onSaveSettings,
                 onFindCamera = onFindCamera,
                 cameraSearching = state.cameraSearching,
-                cameraScanIntervalMinutes = cameraScanIntervalMinutes,
-                onCameraScanIntervalChange = onCameraScanIntervalChange,
-                onSaveInterval = onSaveCameraInterval
             )
             MainTab.DEBUG -> DebugPanel(
                 padding = scaffoldPadding,
@@ -905,9 +899,6 @@ private fun SettingsPanel(
     onSave: () -> Unit,
     onFindCamera: () -> Unit,
     cameraSearching: Boolean,
-    cameraScanIntervalMinutes: Int,
-    onCameraScanIntervalChange: (Int) -> Unit,
-    onSaveInterval: () -> Unit
 ) {
     Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("ПЕРСОНАЛИЗАЦИЯ", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
@@ -949,42 +940,7 @@ private fun SettingsPanel(
                 Text("Адрес сохраняется на устройстве и используется центральной кнопкой сканирования.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
-        var intervalInput by remember(cameraScanIntervalMinutes) { mutableStateOf(cameraScanIntervalMinutes.toString()) }
-        var intervalSaved by remember { mutableStateOf(true) }
-        Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Интервал между снимками", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Text("Укажи паузу в минутах между кадрами при сканировании камеры.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-                OutlinedTextField(
-                    value = intervalInput,
-                    onValueChange = { value ->
-                        val digits = value.filter { it.isDigit() }.take(4)
-                        intervalInput = digits
-                        intervalSaved = false
-                        digits.toIntOrNull()?.takeIf { it in 1..1440 }?.let(onCameraScanIntervalChange)
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Интервал, минут") },
-                    placeholder = { Text("Например, 5") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    supportingText = { Text("Допустимое значение: от 1 до 1440 минут") },
-                    isError = intervalInput.toIntOrNull()?.let { it !in 1..1440 } ?: true,
-                    shape = RoundedCornerShape(14.dp)
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Сейчас: $cameraScanIntervalMinutes мин.", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Интервал сохраняется отдельно от адреса камеры.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
-                    }
-                    Button(
-                        onClick = { onSaveInterval(); intervalSaved = true },
-                        enabled = !intervalSaved && intervalInput.toIntOrNull()?.let { it in 1..1440 } == true,
-                        shape = RoundedCornerShape(12.dp)
-                    ) { Text(if (intervalSaved) "Сохранено" else "Сохранить") }
-                }
-            }
-        }
+
     }
 }
 @Composable
@@ -1003,8 +959,8 @@ private fun DebugPanel(
         Text("Состояние подключённых компонентов", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         DebugRow("База Room", "Подключена", true)
         DebugRow("YOLO", "Инициализируется в ML pipeline", true)
-        DebugRow("PaddleOCR", "Инициализируется в ML pipeline", true)
-        DebugRow("OpenCV", "Вызов initLocal() при запуске", true)
+        DebugRow("Gemini", "Анализ всего кадра и проверка YOLO", true)
+        DebugRow("YOLO", "Локальная модель и резервное распознавание", true)
         DebugRow(
             "Камера",
             when {
