@@ -1,3 +1,9 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    id("com.google.devtools.ksp")
+}
+
 import java.util.Properties
 
 val localProperties = Properties().apply {
@@ -8,11 +14,6 @@ val geminiApiKey = localProperties.getProperty("GEMINI_API_KEY", "")
     .replace("\\", "\\\\")
     .replace("\"", "\\\"")
 
-plugins {
-    alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.compose)
-    id("com.google.devtools.ksp")
-}
 
 
 android {
