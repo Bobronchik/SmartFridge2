@@ -20,4 +20,3 @@ dependencyResolutionManagement {
 rootProject.name = "SmartFridge2"
 
 include(":app")
-include(":ppocr-sdk")
