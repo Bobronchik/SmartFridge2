@@ -28,38 +28,41 @@ data class YoloDetection(
     val bottom: Float
 )
 
-class YOLODetector(context: Context) {
+class YOLODetector(
+    context: Context,
+    modelFile: String = "best.tflite",
+    private val labels: List<String> = DEFAULT_LABELS
+) {
 
     companion object {
-        private const val MODEL_FILE = "best.tflite"
         private const val INPUT_SIZE = 640
         private const val CONFIDENCE_THRESHOLD = 0.20f
         private const val IOU_THRESHOLD = 0.45f
         private const val MAX_DETECTIONS = 50
 
-        private val labels = listOf(
-            "Алкоголь",                         // 0
-            "Конфеты",                          // 1
-            "Консервы",                         // 2
-            "Шоколад",                          // 3
-            "Десерт",                           // 4
-            "Сушёные продукты",                 // 5
-            "Сухофрукты",                       // 6
-            "Напитки",                          // 7
-            "Жвачка",                           // 8
-            "Растворимые напитки",              // 9
-            "Лапша быстрого приготовления",     // 10
-            "Молоко",                           // 11
-            "Средства гигиены",                 // 12
-            "Снеки",                            // 13
-            "Приправы",                         // 14
-            "Канцелярия",                       // 15
-            "Бумажные салфетки"                 // 16
+        private val DEFAULT_LABELS = listOf(
+            "Алкоголь",
+            "Конфеты",
+            "Консервы",
+            "Шоколад",
+            "Десерт",
+            "Сушёные продукты",
+            "Сухофрукты",
+            "Напитки",
+            "Жвачка",
+            "Растворимые напитки",
+            "Лапша быстрого приготовления",
+            "Молоко",
+            "Средства гигиены",
+            "Снеки",
+            "Приправы",
+            "Канцелярия",
+            "Бумажные салфетки"
         )
     }
 
     private val modelBuffer: ByteBuffer =
-        context.assets.openFd(MODEL_FILE).use { afd ->
+        context.assets.openFd(modelFile).use { afd ->
             FileInputStream(afd.fileDescriptor).channel.map(
                 FileChannel.MapMode.READ_ONLY,
                 afd.startOffset,
