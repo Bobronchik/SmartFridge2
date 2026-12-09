@@ -26,6 +26,7 @@ data class FridgeUiState(
     val search: String = "",
     val category: String? = null,
     val cameraConnected: Boolean = false,
+    val lastFrameAt: Long? = null,
     val cameraSearching: Boolean = false,
     val scanning: Boolean = false,
     val lastImage: Bitmap? = null,
@@ -40,6 +41,7 @@ class FridgeViewModel(
     private val search = MutableStateFlow("")
     private val category = MutableStateFlow<String?>(null)
     private val cameraConnected = MutableStateFlow(false)
+    private val lastFrameAt = MutableStateFlow<Long?>(null)
     private val cameraSearching = MutableStateFlow(false)
     private val scanning = MutableStateFlow(false)
     private val lastImage = MutableStateFlow<Bitmap?>(null)
@@ -61,13 +63,14 @@ class FridgeViewModel(
         combine(cameraConnected, cameraSearching) { connected, searching ->
             connected to searching
         },
-        combine(scanning, lastImage, pendingProducts, previewDetections) {
-                scanningNow, image, pending, detections ->
+        combine(scanning, lastImage, pendingProducts, previewDetections, lastFrameAt) {
+                scanningNow, image, pending, detections, frameAt ->
             FridgeUiState(
                 scanning = scanningNow,
                 lastImage = image,
                 pendingProducts = pending,
-                previewDetections = detections
+                previewDetections = detections,
+                lastFrameAt = frameAt
             )
         }
     ) { connection, scan ->
@@ -86,6 +89,7 @@ class FridgeViewModel(
             search = filters.first.second,
             category = filters.first.third,
             cameraConnected = camera.cameraConnected,
+            lastFrameAt = camera.lastFrameAt,
             cameraSearching = camera.cameraSearching,
             scanning = camera.scanning,
             lastImage = camera.lastImage,
@@ -128,6 +132,7 @@ class FridgeViewModel(
                     } else {
                         cameraConnected.value = true
                         lastImage.value = bitmap
+                        lastFrameAt.value = System.currentTimeMillis()
                         val frameProducts = repository.analyze(bitmap)
                         previewDetections.value = frameProducts
                         frameProducts.forEach { item ->
