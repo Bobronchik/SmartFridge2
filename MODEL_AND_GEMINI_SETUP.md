@@ -43,3 +43,5 @@ The new model's class order must match the uploaded `data.yaml`:
 6. Safeguard Soap Bar
 
 The app loads this model automatically only when `best_custom.tflite` exists.
+
+The GitHub Actions build workflow uses the Android SDK 37.0 platform package.
