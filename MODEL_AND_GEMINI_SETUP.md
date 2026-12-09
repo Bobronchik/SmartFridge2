@@ -30,6 +30,8 @@ app/src/main/assets/best_custom.tflite
 
 Do not replace `best.tflite`: it remains the existing fallback model.
 
+Important: the uploaded dataset is a packaged-goods dataset, not the top-down unpackaged-fruit/vegetable dataset planned for the fridge camera. This optional detector is kept separate and supplements the existing model; Gemini remains responsible for checking what is actually edible. The Colgate toothpaste and Safeguard soap classes are ignored by the food pipeline. Do not treat this model as a replacement for a future top-down produce model.
+
 The new model's class order must match the uploaded `data.yaml`:
 
 0. Coca Cola Can 250ml
