@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -136,8 +135,7 @@ class FridgeViewModel(
                         val frameProducts = repository.analyze(bitmap)
                         previewDetections.value = frameProducts
                         frameProducts.forEach { item ->
-                            // Keep two identical products at different shelf positions separate,
-                            // while collapsing the same object seen in consecutive frames.
+                            // Preserve distinct detections while avoiding duplicate rows for the same object.
                             val centerX = (item.left + item.right) / 2f
                             val centerY = (item.top + item.bottom) / 2f
                             val key = "${item.name.trim().lowercase()}:${(centerX / 100f).roundToInt()}:${(centerY / 100f).roundToInt()}"
