@@ -23,10 +23,10 @@ import com.example.smartfridge.data.AppDatabase
 import com.example.smartfridge.data.DatabaseInitializer
 import com.example.smartfridge.ml.FridgeVisionPipeline
 import com.example.smartfridge.ml.YOLODetector
+import com.example.smartfridge.ml.GeminiFoodRecognizer
 import com.example.smartfridge.repository.SmartFridgeRepository
 import com.example.smartfridge.ui.*
 import com.example.smartfridge.ui.theme.SmartFridgeTheme
-import com.paddle.ocr.PaddleOCR
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -101,17 +101,33 @@ private fun SmartFridgeRoot(
                 DatabaseInitializer(database).initialize()
             }
 
-            val detector = YOLODetector(
-                context.applicationContext
+            val detectors = mutableListOf(
+                YOLODetector(context.applicationContext)
             )
 
-            val ocr = withContext(Dispatchers.Default) {
-                PaddleOCR.create(context.applicationContext)
+            // Optional export of the newly trained best.pt. The existing model remains
+            // installed and available as the offline fallback.
+            if (context.assets.list("")?.contains("best_custom.tflite") == true) {
+                detectors.add(
+                    YOLODetector(
+                        context.applicationContext,
+                        modelFile = "best_custom.tflite",
+                        labels = listOf(
+                            "Coca Cola Can 250ml",
+                            "Colgate 75g",
+                            "Fanta 500ml",
+                            "Lays Masala",
+                            "Lipton Yellow Label Tea",
+                            "Oreo Biscuit Half Roll",
+                            "Safeguard Soap Bar"
+                        )
+                    )
+                )
             }
 
             val pipeline = FridgeVisionPipeline(
-                yoloDetector = detector,
-                ocr = ocr,
+                yoloDetectors = detectors,
+                gemini = GeminiFoodRecognizer(BuildConfig.GEMINI_API_KEY),
                 productDao = database.productDao()
             )
 
