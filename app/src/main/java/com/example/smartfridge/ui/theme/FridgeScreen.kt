@@ -958,9 +958,13 @@ private fun DebugPanel(
         Text("Диагностика", color = MaterialTheme.colorScheme.onSurface, fontSize = 27.sp, fontWeight = FontWeight.Bold)
         Text("Состояние подключённых компонентов", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         DebugRow("База Room", "Подключена", true)
-        DebugRow("YOLO", "Инициализируется в ML pipeline", true)
-        DebugRow("Gemini", "Анализ всего кадра и проверка YOLO", true)
-        DebugRow("YOLO", "Локальная модель и резервное распознавание", true)
+        DebugRow(
+            "Gemini",
+            if (BuildConfig.GEMINI_API_KEY.isNotBlank()) "Анализ кадра и проверка YOLO"
+            else "Ключ не задан — используется YOLO",
+            BuildConfig.GEMINI_API_KEY.isNotBlank()
+        )
+        DebugRow("YOLO", "Локальное распознавание и резерв при сбое Gemini", true)
         DebugRow(
             "Камера",
             when {
