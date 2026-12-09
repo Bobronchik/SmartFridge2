@@ -110,6 +110,7 @@ class FridgeViewModel(
     fun setCameraSearching(value: Boolean) { cameraSearching.value = value }
     fun setMessage(value: String?) { message.value = value }
 
+    @Suppress("UNUSED_PARAMETER")
     fun scan(address: String, intervalMinutes: Int = 1) {
         if (scanning.value) return
         viewModelScope.launch {
@@ -147,7 +148,7 @@ class FridgeViewModel(
                             }
                         }
                     }
-                    if (frameIndex < 2) delay(intervalMinutes.coerceIn(1, 1440) * 60_000L)
+                    if (frameIndex < 2) delay(5_000L)
                 }
                 val recognized = recognizedByName.values.toList()
                 if (recognized.isEmpty()) {
