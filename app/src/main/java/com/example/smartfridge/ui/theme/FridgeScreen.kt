@@ -45,6 +45,10 @@ import java.util.TimeZone
 private val Canvas = Color(0xFFF7F8F4)
 private val CardWhite = Color(0xFFFFFFFF)
 
+private fun formatQuantity(value: Float): String =
+    if (value % 1f == 0f) value.toInt().toString()
+    else String.format(Locale.getDefault(), "%.1f", value)
+
 private enum class MainTab(val title: String, val icon: String) {
     FRIDGE("Холодильник", "🥬"),
     RECIPES("Рецепты", "🍲"),
@@ -639,7 +643,7 @@ private fun ProductCard(
             Spacer(Modifier.width(13.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(product.name, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text("${product.quantity} шт. · ${product.category}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                Text("${formatQuantity(product.quantity)} шт. · ${product.category}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                 Text("Добавлен: $added", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                 Spacer(Modifier.height(3.dp))
                 Text("Годен до: $expiry", color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, fontWeight = FontWeight.Medium)
@@ -1146,7 +1150,7 @@ private fun EditProductDialog(
     onSave: (FridgeProduct) -> Unit
 ) {
     var name by remember(product.id) { mutableStateOf(product.name) }
-    var quantity by remember(product.id) { mutableStateOf(product.quantity.toString()) }
+    var quantity by remember(product.id) { mutableStateOf(formatQuantity(product.quantity)) }
     var expiryDate by remember(product.id) { mutableStateOf(product.expiresAt) }
     var exact by remember(product.id) { mutableStateOf(product.isExactDate) }
     var showDatePicker by remember { mutableStateOf(false) }
