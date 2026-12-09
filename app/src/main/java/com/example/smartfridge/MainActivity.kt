@@ -212,10 +212,6 @@ private fun SmartFridgeContent(
     var cameraAddress by remember {
         mutableStateOf(preferences.getString("camera_address", "") ?: "")
     }
-    var cameraScanIntervalMinutes by remember {
-        mutableStateOf(preferences.getInt("camera_scan_interval_minutes", 1).coerceIn(1, 1440))
-    }
-
     var showAddDialog by remember {
         mutableStateOf(false)
     }
@@ -234,7 +230,7 @@ private fun SmartFridgeContent(
         onScan = {
             val address = cameraAddress.trim()
             if (address.isNotBlank()) {
-                viewModel.scan(address, cameraScanIntervalMinutes)
+                viewModel.scan(address)
             } else {
                 viewModel.setMessage("Укажи адрес камеры в настройках.")
             }
@@ -252,7 +248,6 @@ private fun SmartFridgeContent(
         onSaveSettings = {
             preferences.edit()
                 .putString("camera_address", cameraAddress.trim())
-                .putInt("camera_scan_interval_minutes", cameraScanIntervalMinutes)
                 .apply()
             viewModel.setMessage("Настройки камеры сохранены")
         },
@@ -278,15 +273,6 @@ private fun SmartFridgeContent(
         onDismissScan = viewModel::dismissScanReview,
         onUpdatePendingProduct = viewModel::updatePendingProduct,
         onRemovePendingProduct = viewModel::removePendingProduct,
-        cameraScanIntervalMinutes = cameraScanIntervalMinutes,
-        onCameraScanIntervalChange = {
-            cameraScanIntervalMinutes = it.coerceIn(1, 1440)
-            preferences.edit().putInt("camera_scan_interval_minutes", cameraScanIntervalMinutes).apply()
-        },
-        onSaveCameraInterval = {
-            preferences.edit().putInt("camera_scan_interval_minutes", cameraScanIntervalMinutes).apply()
-            viewModel.setMessage("Интервал между снимками сохранён")
-        },
         shoppingItems = shoppingItems,
         onAddShoppingItem = { name ->
             if (shoppingItems.none { it.equals(name, ignoreCase = true) }) shoppingItems.add(name)
