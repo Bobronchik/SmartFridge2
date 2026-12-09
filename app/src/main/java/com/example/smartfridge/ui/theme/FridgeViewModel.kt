@@ -120,9 +120,9 @@ class FridgeViewModel(
             val recognizedByName = linkedMapOf<String, RecognizedProduct>()
             try {
                 // The current camera firmware exposes /capture (single JPEG), not an
-                // RTSP/WebRTC stream. Poll a small burst of frames using the user interval.
-                repeat(3) { frameIndex ->
-                    message.value = "Кадр ${frameIndex + 1} из 3: распознаём продукты…"
+                // RTSP/WebRTC stream. Analyze one fresh frame to avoid three costly AI calls.
+                repeat(1) { frameIndex ->
+                    message.value = "Кадр ${frameIndex + 1} из 1: распознаём продукты…"
                     val bitmap = repository.capture(address)
                     if (bitmap == null) {
                         if (frameIndex == 0) {
@@ -148,7 +148,6 @@ class FridgeViewModel(
                             }
                         }
                     }
-                    if (frameIndex < 2) delay(5_000L)
                 }
                 val recognized = recognizedByName.values.toList()
                 if (recognized.isEmpty()) {
