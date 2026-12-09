@@ -29,7 +29,7 @@ class GeminiFoodRecognizer(
         private const val TAG = "GeminiFoodRecognizer"
         private const val MAX_IMAGE_EDGE = 1280
         private const val CONNECT_TIMEOUT_MS = 8_000
-        private const val READ_TIMEOUT_MS = 18_000
+        private const val READ_TIMEOUT_MS = 12_000
     }
 
     suspend fun recognize(
