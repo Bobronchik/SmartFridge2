@@ -1,5 +1,7 @@
 package com.example.smartfridge.ui
 
+import com.example.smartfridge.BuildConfig
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -89,6 +91,8 @@ fun FridgeScreen(
         getFreshness(it.expiresAt) == Freshness.EXPIRED
     }
 
+    val visibleTabs = if (BuildConfig.DEBUG) MainTab.entries else MainTab.entries.filter { it != MainTab.DEBUG }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
@@ -97,7 +101,7 @@ fun FridgeScreen(
                 contentColor = MaterialTheme.colorScheme.primary,
                 tonalElevation = 10.dp
             ) {
-                MainTab.entries.take(2).forEach { tab ->
+                visibleTabs.take(2).forEach { tab ->
                     NavigationBarItem(
                         modifier = Modifier.weight(1f),
                         selected = selectedTab == tab,
@@ -122,7 +126,7 @@ fun FridgeScreen(
                         }
                     }
                 }
-                MainTab.entries.drop(2).forEach { tab ->
+                visibleTabs.drop(2).forEach { tab ->
                     NavigationBarItem(
                         modifier = Modifier.weight(1f),
                         selected = selectedTab == tab,
