@@ -2,16 +2,14 @@ package com.example.smartfridge.ml
 
 import android.graphics.Bitmap
 import android.util.Log
-import com.example.smartfridge.data.ProductCatalogEntity
 import com.example.smartfridge.data.ProductDao
-import com.paddle.ocr.PaddleOCR
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.util.Locale
+import kotlinx.coroutines.withContext
 import java.util.Calendar
+import java.util.Locale
 
 data class RecognizedProduct(
     val name: String,
@@ -29,17 +27,18 @@ data class RecognizedProduct(
 )
 
 class FridgeVisionPipeline(
-    private val yoloDetector: YOLODetector,
-    private val ocr: PaddleOCR,
+    private val yoloDetectors: List<YOLODetector>,
+    private val gemini: GeminiFoodRecognizer,
     private val productDao: ProductDao
 ) {
     companion object {
         private const val TAG = "FridgeVisionPipeline"
-        private const val CROP_PADDING_RATIO = 0.08f
         private val NON_FOOD_LABELS = setOf(
             "Средства гигиены",
             "Канцелярия",
-            "Бумажные салфетки"
+            "Бумажные салфетки",
+            "Colgate 75g",
+            "Safeguard Soap Bar"
         )
     }
 
@@ -48,167 +47,104 @@ class FridgeVisionPipeline(
     suspend fun analyze(bitmap: Bitmap): List<RecognizedProduct> =
         withContext(Dispatchers.Default) {
             engineMutex.withLock {
-            val detections = yoloDetector.detect(bitmap)
-            Log.d(TAG, "Frame ${bitmap.width}x${bitmap.height}: ${detections.size} YOLO detections")
+                val detections = yoloDetectors.flatMap { detector ->
+                    try {
+                        detector.detect(bitmap)
+                    } catch (error: Exception) {
+                        Log.e(TAG, "YOLO model failed", error)
+                        emptyList()
+                    }
+                }.filterNot { it.label in NON_FOOD_LABELS }
 
-            if (detections.isEmpty()) {
-                return@withLock emptyList()
-            }
+                Log.d(TAG, "Frame ${bitmap.width}x${bitmap.height}: ${detections.size} YOLO detections")
 
-            // Read the catalog once per frame instead of issuing a Room Flow query
-            // for every detected object.
-            val catalog = productDao.observeAll().first()
-            val results = mutableListOf<RecognizedProduct>()
-            for (detection in detections) {
-                if (detection.label in NON_FOOD_LABELS) {
-                    Log.d(TAG, "Ignoring non-food detection: ${detection.label}")
-                    continue
+                // Gemini reviews the whole frame and uses local detections as hints.
+                // Null means network/key/service failure; an empty list is a valid result.
+                val geminiProducts = gemini.recognize(bitmap, detections)
+                if (geminiProducts != null) {
+                    val catalog = productDao.observeAll().first()
+                    return@withLock geminiProducts.map { item ->
+                        val catalogProduct = catalog.firstOrNull {
+                            normalize(it.name) == normalize(item.name)
+                        }
+                        RecognizedProduct(
+                            name = catalogProduct?.name ?: item.name,
+                            category = catalogProduct?.category ?: item.category,
+                            icon = catalogProduct?.icon ?: iconFor(item.name),
+                            brand = null,
+                            quantity = item.quantity,
+                            expiresAt = calculateEstimatedExpiry(
+                                catalogProduct?.defaultShelfLifeDays ?: item.shelfLifeDays
+                            ),
+                            isExactDate = false,
+                            confidence = 1f
+                        )
+                    }
                 }
 
-                // YOLO predicts a broad category, not necessarily an exact catalog product.
-                // Only accept an exact catalog-name match; otherwise preserve the detected class.
-                val crop = cropDetection(bitmap, detection)
-                val ocrText = try {
-                    val ocrResult = ocr.recognize(crop)
-                    Log.d(
-                        TAG,
-                        "OCR ${detection.label} conf=${detection.confidence}: " +
-                            "lines=${ocrResult.lineCount}, crop=${crop.width}x${crop.height}, " +
-                            "text=${ocrResult.results.joinToString(" | ") { it.text }}"
-                    )
-                    ocrResult.results.joinToString("\n") { it.text }
-                } catch (e: Exception) {
-                    Log.e(
-                        TAG,
-                        "OCR failed for ${detection.label}, crop=${crop.width}x${crop.height}",
-                        e
-                    )
-                    ""
-                } finally {
-                    crop.recycle()
-                }
-
-                val expiry = ExpiryDateParser.findExpiryDate(ocrText)
-                val product = findCatalogProduct(detection.label, ocrText, catalog)
-                    ?: createFallbackProduct(detection.label)
-                val finalExpiry = expiry
-                    ?: calculateEstimatedExpiry(product.defaultShelfLifeDays)
-
-                results.add(
+                // Offline fallback: group identical YOLO classes into one row.
+                val catalog = productDao.observeAll().first()
+                detections.groupBy { normalize(it.label) }.values.mapNotNull { sameClass ->
+                    val first = sameClass.maxByOrNull { it.confidence } ?: return@mapNotNull null
+                    val product = catalog.firstOrNull {
+                        normalize(it.name) == normalize(first.label)
+                    }
                     RecognizedProduct(
-                        name = product.name,
-                        category = product.category,
-                        icon = product.icon,
-                        brand = extractBrand(ocrText),
-                        quantity = 1f,
-                        expiresAt = finalExpiry,
-                        isExactDate = expiry != null,
-                        left = detection.left,
-                        top = detection.top,
-                        right = detection.right,
-                        bottom = detection.bottom,
-                        confidence = detection.confidence
+                        name = product?.name ?: first.label,
+                        category = product?.category ?: "Продукты",
+                        icon = product?.icon ?: iconFor(first.label),
+                        brand = null,
+                        quantity = sameClass.size.coerceIn(1, 4).toFloat(),
+                        expiresAt = calculateEstimatedExpiry(product?.defaultShelfLifeDays ?: 7),
+                        isExactDate = false,
+                        left = first.left,
+                        top = first.top,
+                        right = first.right,
+                        bottom = first.bottom,
+                        confidence = first.confidence
                     )
-                )
-            }
-            results
-            }
-        }
-
-    private suspend fun findCatalogProduct(
-        yoloLabel: String,
-        ocrText: String,
-        catalog: List<ProductCatalogEntity>
-    ): ProductCatalogEntity? {
-        val normalizedText = normalize(ocrText)
-        if (normalizedText.length >= 4) {
-            val normalizedLabel = normalize(yoloLabel)
-            val candidates = catalog.filter { product ->
-                    val normalizedName = normalize(product.name)
-                    normalizedName.length >= 4 && normalizedText.contains(normalizedName)
                 }
-
-            // Prefer the longest OCR name match; use the YOLO class only as a tie-breaker.
-            val ocrMatch = candidates.maxWithOrNull(
-                compareBy<ProductCatalogEntity>(
-                    { if (normalize(it.category) == normalizedLabel) 1 else 0 },
-                    { normalize(it.name).length }
-                )
-            )
-            if (ocrMatch != null) return ocrMatch
+            }
         }
-
-        // A detector class is a broad category, not a product name. Never use LIKE
-        // here: it used to return an arbitrary alphabetically-first catalog product.
-        return productDao.findByName(yoloLabel)
-    }
 
     private fun normalize(value: String): String =
         value.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
 
-    private fun createFallbackProduct(label: String): ProductCatalogEntity =
-        ProductCatalogEntity(
-            id = 0,
-            name = label,
-            category = label,
-            defaultShelfLifeDays = 7,
-            icon = "📦",
-            isCustom = false
-        )
+    private fun iconFor(name: String): String {
+        val value = name.lowercase(Locale.ROOT)
+        return when {
+            "яблок" in value -> "🍎"
+            "банан" in value -> "🍌"
+            "апельсин" in value -> "🍊"
+            "баклажан" in value -> "🍆"
+            "помидор" in value || "томат" in value -> "🍅"
+            "огур" in value -> "🥒"
+            "морков" in value -> "🥕"
+            "молок" in value -> "🥛"
+            "напит" in value || "cola" in value || "fanta" in value -> "🥤"
+            "сыр" in value -> "🧀"
+            "хлеб" in value -> "🍞"
+            else -> "🥬"
+        }
+    }
 
     private fun calculateEstimatedExpiry(days: Int): Long =
         Calendar.getInstance().apply {
-            add(Calendar.DAY_OF_YEAR, days.coerceAtLeast(1))
+            add(Calendar.DAY_OF_YEAR, days.coerceIn(1, 30))
             set(Calendar.HOUR_OF_DAY, 23)
             set(Calendar.MINUTE, 59)
             set(Calendar.SECOND, 59)
             set(Calendar.MILLISECOND, 999)
         }.timeInMillis
 
-    private fun extractBrand(text: String): String? {
-        val clean = text.trim()
-        if (clean.isEmpty()) return null
-
-        val lines = clean
-            .split(Regex("[\\n\\r]+"))
-            .map { it.trim() }
-            .filter { it.length >= 3 }
-
-        return lines.firstOrNull {
-            !it.matches(Regex(""".*\d{1,2}[./-]\d{1,2}.*"""))
-        }
-    }
-
-    private fun cropDetection(
-        bitmap: Bitmap,
-        detection: YoloDetection
-    ): Bitmap {
-        val boxWidth = (detection.right - detection.left).coerceAtLeast(1f)
-        val boxHeight = (detection.bottom - detection.top).coerceAtLeast(1f)
-        val padX = boxWidth * CROP_PADDING_RATIO
-        val padY = boxHeight * CROP_PADDING_RATIO
-
-        val left = (detection.left - padX).toInt().coerceIn(0, bitmap.width - 1)
-        val top = (detection.top - padY).toInt().coerceIn(0, bitmap.height - 1)
-        val right = (detection.right + padX).toInt().coerceIn(left + 1, bitmap.width)
-        val bottom = (detection.bottom + padY).toInt().coerceIn(top + 1, bitmap.height)
-
-        val crop = Bitmap.createBitmap(bitmap, left, top, right - left, bottom - top)
-        // Android may return the source bitmap when the crop covers the full frame.
-        // The caller owns and recycles this crop, never the camera's original bitmap.
-        return if (crop === bitmap) {
-            bitmap.copy(Bitmap.Config.ARGB_8888, false)
-        } else {
-            crop
-        }
-    }
-
     suspend fun release() = withContext(Dispatchers.IO) {
         engineMutex.withLock {
-            try {
-                yoloDetector.close()
-            } finally {
-                ocr.release()
+            yoloDetectors.forEach { detector ->
+                try {
+                    detector.close()
+                } catch (error: Exception) {
+                    Log.w(TAG, "Failed to close YOLO detector", error)
+                }
             }
         }
     }
