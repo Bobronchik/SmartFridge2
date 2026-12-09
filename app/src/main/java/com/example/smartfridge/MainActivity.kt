@@ -30,14 +30,12 @@ import com.example.smartfridge.ui.theme.SmartFridgeTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.opencv.android.OpenCVLoader
 
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        OpenCVLoader.initLocal()
         ExpiryNotificationScheduler.createNotificationChannel(applicationContext)
         ExpiryNotificationScheduler.schedule(applicationContext)
 
