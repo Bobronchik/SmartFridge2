@@ -75,12 +75,6 @@ dependencies {
     // LiteRT
     implementation("com.google.ai.edge.litert:litert:1.4.2")
 
-    // PaddleOCR
-    implementation(project(":ppocr-sdk"))
-
-    // OpenCV
-    implementation("org.opencv:opencv:4.14.0")
-
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
 
