@@ -110,8 +110,7 @@ class FridgeViewModel(
     fun setCameraSearching(value: Boolean) { cameraSearching.value = value }
     fun setMessage(value: String?) { message.value = value }
 
-    @Suppress("UNUSED_PARAMETER")
-    fun scan(address: String, intervalMinutes: Int = 1) {
+    fun scan(address: String) {
         if (scanning.value) return
         viewModelScope.launch {
             scanning.value = true
