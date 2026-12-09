@@ -170,6 +170,9 @@ fun FridgeScreen(
                 onSave = onSaveSettings,
                 onFindCamera = onFindCamera,
                 cameraSearching = state.cameraSearching,
+                cameraConnected = state.cameraConnected,
+                lastFrameAt = state.lastFrameAt,
+                cameraStatusMessage = state.message
             )
             MainTab.DEBUG -> DebugPanel(
                 padding = scaffoldPadding,
@@ -899,6 +902,9 @@ private fun SettingsPanel(
     onSave: () -> Unit,
     onFindCamera: () -> Unit,
     cameraSearching: Boolean,
+    cameraConnected: Boolean,
+    lastFrameAt: Long?,
+    cameraStatusMessage: String?
 ) {
     Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("ПЕРСОНАЛИЗАЦИЯ", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
@@ -940,7 +946,29 @@ private fun SettingsPanel(
                 Text("Адрес сохраняется на устройстве и используется центральной кнопкой сканирования.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
-
+        Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Статус камеры", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(
+                    when {
+                        cameraSearching -> "Ищем камеру…"
+                        cameraConnected -> "Подключена"
+                        cameraStatusMessage?.contains("не найдена", ignoreCase = true) == true -> "Не найдена"
+                        cameraStatusMessage?.contains("не удалось", ignoreCase = true) == true -> "Ошибка связи"
+                        else -> "Не проверена"
+                    },
+                    color = if (cameraConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp
+                )
+                Text(
+                    "Последний кадр: " + (lastFrameAt?.let {
+                        SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.getDefault()).format(Date(it))
+                    } ?: "Ещё не получен"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp
+                )
+            }
+        }
     }
 }
 @Composable
