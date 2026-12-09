@@ -63,23 +63,28 @@ class FridgeVisionPipeline(
                 val geminiProducts = gemini.recognize(bitmap, detections)
                 if (geminiProducts != null) {
                     val catalog = productDao.observeAll().first()
-                    return@withLock geminiProducts.map { item ->
-                        val catalogProduct = catalog.firstOrNull {
-                            normalize(it.name) == normalize(item.name)
+                    return@withLock geminiProducts
+                        .groupBy { normalize(it.name) }
+                        .values
+                        .map { duplicates ->
+                            val item = duplicates.first()
+                            val catalogProduct = catalog.firstOrNull {
+                                normalize(it.name) == normalize(item.name)
+                            }
+                            RecognizedProduct(
+                                name = catalogProduct?.name ?: item.name,
+                                category = catalogProduct?.category ?: item.category,
+                                icon = catalogProduct?.icon ?: iconFor(item.name),
+                                brand = null,
+                                quantity = duplicates.sumOf { it.quantity.toInt() }
+                                    .coerceIn(1, 4).toFloat(),
+                                expiresAt = calculateEstimatedExpiry(
+                                    catalogProduct?.defaultShelfLifeDays ?: duplicates.minOf { it.shelfLifeDays }
+                                ),
+                                isExactDate = false,
+                                confidence = 1f
+                            )
                         }
-                        RecognizedProduct(
-                            name = catalogProduct?.name ?: item.name,
-                            category = catalogProduct?.category ?: item.category,
-                            icon = catalogProduct?.icon ?: iconFor(item.name),
-                            brand = null,
-                            quantity = item.quantity,
-                            expiresAt = calculateEstimatedExpiry(
-                                catalogProduct?.defaultShelfLifeDays ?: item.shelfLifeDays
-                            ),
-                            isExactDate = false,
-                            confidence = 1f
-                        )
-                    }
                 }
 
                 // Offline fallback: group identical YOLO classes into one row.
