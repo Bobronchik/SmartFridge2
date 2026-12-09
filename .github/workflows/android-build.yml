@@ -27,7 +27,7 @@ jobs:
           packages: platform-tools
 
       - name: Install Android 37 platform
-        run: sdkmanager "platforms;android-37"
+        run: sdkmanager "platforms;android-37.0"
 
       - name: Run unit tests and assemble APK
         run: |
