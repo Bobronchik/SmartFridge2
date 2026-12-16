@@ -1,0 +1,8 @@
+{
+  "name": "smartfridge-camera-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Authenticated HTTPS relay for SmartFridge ESP32-CAM JPEG frames",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.js" }
+}
